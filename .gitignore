@@ -1,13 +1,23 @@
+# Dependencies
 node_modules/
+
+# Environment & secrets
 .env
 .env.*
 !.env.example
 
+# Build & generated outputs
 dist/
 build/
 coverage/
+server/src/generated/
+
+# Logs
 logs/
 *.log
 
+# OS & editor files
 .DS_Store
+Thumbs.db
 .vscode/
+.idea/
