@@ -41,6 +41,8 @@ jobs:
       PORT: "5000"
       DATABASE_URL: "postgresql://ci_user:ci_pass@127.0.0.1:5432/briefberry_ci"
       REDIS_URL: "redis://127.0.0.1:6379"
+      JWT_ACCESS_SECRET: "ci-only-test-secret-key-must-be-at-least-32-chars!"
+      APP_URL: "http://localhost:5173"
       LOG_LEVEL: "silent"
     steps:
       - name: Checkout repository

@@ -1,0 +1,120 @@
+/* Briefberry design tokens
+   Import once, before Tailwind's layers:  import './styles/tokens.css'
+   Colors are stored as space-separated RGB triplets so Tailwind can apply
+   opacity (bg-brand/20). Tag legend:
+   [E] exact (brand sheet or design source)  [P] proposed, not visible in the screenshot */
+
+@import url('https://fonts.googleapis.com/css2?family=Fustat:wght@400;500;600;700&display=swap');
+
+:root {
+  /* ---- Brand (exact, from the brand sheet) [E] ---- */
+  --color-brand: 98 70 229;
+  /* Violet       #6246E5 */
+  --color-accent: 214 250 135;
+  /* Electric Lime #D6FA87 */
+  --color-ink: 32 27 48;
+  /* Ink Black    #201B30 */
+  --color-white: 255 255 255;
+  /* White        #FFFFFF */
+
+  /* ---- Brand tints used in the UI [E] ---- */
+  --color-brand-strong: 74 50 192;
+  /* #4A32C0  accent text on light tints */
+  --color-brand-tint: 233 228 255;
+  /* #E9E4FF */
+  --color-brand-soft: 243 240 255;
+  /* #F3F0FF  icon tiles, avatar fill */
+  --color-brand-300: 185 168 255;
+  /* #B9A8FF  gradient top stop */
+  --color-brand-200: 216 206 255;
+  /* #D8CEFF  gradient stop */
+  --color-brand-100: 241 238 255;
+  /* #F1EEFF  gradient stop */
+
+  /* ---- Interaction states [P] ---- */
+  --color-brand-hover: 75 43 225;
+  /* #4B2BE1 */
+  --color-brand-active: 62 30 213;
+  /* #3E1ED5 */
+  --color-accent-hover: 204 249 106;
+  /* #CCF96A */
+  --color-ink-hover: 51 44 74;
+  /* #332C4A */
+
+  /* ---- Surfaces [E] ---- */
+  --color-background: 255 255 255;
+  --color-surface: 255 255 255;
+  --color-surface-muted: 243 240 255;
+  --color-surface-dark: 32 27 48;
+
+  /* ---- Text [E] ---- */
+  --color-text-primary: 32 27 48;
+  /* #201B30 */
+  --color-text-heading: 32 27 48;
+  /* #201B30 */
+  --color-text-secondary: 74 69 96;
+  /* #4A4560  hero sub-copy */
+  --color-text-muted: 91 86 112;
+  /* #5B5670  card descriptions */
+  --color-text-on-brand: 255 255 255;
+  --color-text-on-accent: 32 27 48;
+  --color-text-on-dark: 255 255 255;
+  --color-text-on-dark-muted: 207 201 230;
+  /* #CFC9E6 */
+
+  /* ---- Borders [E] ---- */
+  --color-border-default: 230 224 255;
+  /* #E6E0FF */
+  --color-border-strong: 207 196 250;
+  /* #CFC4FA */
+  --color-border-on-dark: 255 255 255;
+  /* use with /0.12 */
+
+  /* ---- Typography [E: family from design source] ---- */
+  --font-heading: 'Fustat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Fustat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* ---- Radius [E] ---- */
+  --radius-tile: 10px;
+  /* small icon square */
+  --radius-control: 12px;
+  /* inline buttons, icon tiles */
+  --radius-button: 14px;
+  /* nav buttons, lime CTA */
+  --radius-field: 16px;
+  /* website input row */
+  --radius-card: 20px;
+  --radius-pill: 9999px;
+
+  /* ---- Shadows [E] ---- */
+  --shadow-field: 0 10px 30px rgb(98 70 229 / 0.10);
+  --shadow-card: 0 30px 70px rgb(32 27 48 / 0.15);
+
+  /* ---- Gradients [E] ---- */
+  --gradient-hero: linear-gradient(180deg, #B9A8FF 0%, #D8CEFF 20%, #F1EEFF 42%, #FFFFFF 68%);
+  --gradient-hero-glow: radial-gradient(ellipse 60% 75% at 50% 0%, rgb(98 70 229 / 0.40), transparent 72%);
+  --gradient-nav-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.116), rgb(255 255 255 / 0));
+  --gradient-headline-halo: radial-gradient(closest-side, rgb(255 255 255 / 0.90), transparent);
+  --gradient-cta-glow: radial-gradient(closest-side, rgb(98 70 229 / 0.67), transparent);
+
+  /* ---- Effects [E] ---- */
+  --blur-nav: 3px;
+  --hero-gradient-height: 540px;
+  --nav-glass-height: 108px;
+
+  /* ---- Layout [E] ---- */
+  --container-max: 1300px;
+  --container-pad: 32px;
+}
+
+/* Base */
+html {
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background-color: rgb(var(--color-background));
+  color: rgb(var(--color-text-primary));
+}

@@ -43,10 +43,21 @@ const envSchema = z.object({
     .default(5000),
   DATABASE_URL: postgresUrlSchema,
   REDIS_URL: redisUrlSchema,
+  JWT_ACCESS_SECRET: z
+    .string({ required_error: "JWT_ACCESS_SECRET is required" })
+    .min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
+  JWT_ACCESS_EXPIRES_IN: z.string().min(1).default("15m"),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+  INVITATION_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  APP_URL: z.string().url("APP_URL must be a valid URL").default("http://localhost:5173"),
+  COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .optional(),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .optional(),
-  CORS_ORIGIN: z.string().min(1).default("*"),
+  CORS_ORIGIN: z.string().min(1).default("http://localhost:5173"),
 });
 
 export function validateEnv(source = process.env) {
@@ -76,8 +87,14 @@ export function validateEnv(source = process.env) {
         ? "silent"
         : "debug";
 
+  const cookieSecure =
+    parsed.COOKIE_SECURE !== undefined
+      ? parsed.COOKIE_SECURE === "true"
+      : parsed.NODE_ENV === "production";
+
   return Object.freeze({
     ...parsed,
+    COOKIE_SECURE: cookieSecure,
     LOG_LEVEL: parsed.LOG_LEVEL ?? defaultLogLevel,
   });
 }
