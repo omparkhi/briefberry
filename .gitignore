@@ -18,6 +18,10 @@ server/src/generated/
 logs/
 *.log
 
+# Accidental archives & test run manifests
+/client.zip
+client/e2e/.last-run-ids.json
+
 # OS & editor files
 .DS_Store
 Thumbs.db

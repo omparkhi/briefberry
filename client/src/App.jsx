@@ -68,7 +68,7 @@ function Router() {
     return <AcceptInviteView token={token} onNavigate={navigate} />;
   }
 
-  return <WorkspaceApp />;
+  return <WorkspaceApp pathname={location.pathname} onNavigate={navigate} />;
 }
 
 export default function App() {

@@ -35,6 +35,29 @@ enum InvitationStatus {
   EXPIRED
 }
 
+enum BusinessProfileStatus {
+  DRAFT
+  APPROVED
+}
+
+enum WebsiteAnalysisStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum IcpStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum IcpOrigin {
+  MANUAL
+  AI_SUGGESTED
+}
+
 model HealthCheck {
   id        String   @id @default(uuid())
   message   String
@@ -42,33 +65,45 @@ model HealthCheck {
 }
 
 model User {
-  id                  String               @id @default(uuid())
-  email               String               @unique
-  passwordHash        String
-  name                String?
-  status              UserStatus           @default(ACTIVE)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  memberships         Membership[]
-  refreshTokens       RefreshToken[]
-  passwordResetTokens PasswordResetToken[]
-  invitationsSent     Invitation[]         @relation("InvitationSentBy")
-  auditLogs           AuditLog[]           @relation("AuditActor")
+  id                       String                   @id @default(uuid())
+  email                    String                   @unique
+  passwordHash             String
+  name                     String?
+  status                   UserStatus               @default(ACTIVE)
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  memberships              Membership[]
+  refreshTokens            RefreshToken[]
+  passwordResetTokens      PasswordResetToken[]
+  invitationsSent          Invitation[]             @relation("InvitationSentBy")
+  auditLogs                AuditLog[]               @relation("AuditActor")
+  businessProfilesApproved BusinessProfile[]        @relation("BusinessProfileApprovedBy")
+  businessProfileVersions  BusinessProfileVersion[] @relation("BusinessProfileVersionCreatedBy")
+  websiteAnalysisJobs      WebsiteAnalysisJob[]     @relation("WebsiteAnalysisRequestedBy")
+  icpProfilesCreated       IcpProfile[]             @relation("IcpCreatedBy")
+  icpProfilesActivated     IcpProfile[]             @relation("IcpActivatedBy")
+  icpVersionsCreated       IcpVersion[]             @relation("IcpVersionCreatedBy")
 }
 
 model Organization {
-  id          String               @id @default(uuid())
-  name        String
-  slug        String               @unique
-  status      OrganizationStatus   @default(ACTIVE)
-  timezone    String               @default("UTC")
-  locale      String               @default("en")
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  memberships Membership[]
-  invitations Invitation[]
-  auditLogs   AuditLog[]
-  settings    OrganizationSetting?
+  id                      String                   @id @default(uuid())
+  name                    String
+  slug                    String                   @unique
+  status                  OrganizationStatus       @default(ACTIVE)
+  timezone                String                   @default("UTC")
+  locale                  String                   @default("en")
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  memberships             Membership[]
+  invitations             Invitation[]
+  auditLogs               AuditLog[]
+  settings                OrganizationSetting?
+  businessProfile         BusinessProfile?
+  businessProfileSources  BusinessProfileSource[]
+  businessProfileVersions BusinessProfileVersion[]
+  websiteAnalysisJobs     WebsiteAnalysisJob[]
+  icpProfiles             IcpProfile[]
+  icpVersions             IcpVersion[]
 }
 
 model OrganizationSetting {
@@ -164,111 +199,160 @@ model AuditLog {
   @@index([action, createdAt])
 }
 
-
-model Organization {
-  id          String               @id @default(uuid())
-  name        String
-  slug        String               @unique
-  status      OrganizationStatus   @default(ACTIVE)
-  timezone    String               @default("UTC")
-  locale      String               @default("en")
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  memberships Membership[]
-  invitations Invitation[]
-  auditLogs   AuditLog[]
-  settings    OrganizationSetting?
-}
-
-model OrganizationSetting {
-  id             String       @id @default(uuid())
-  organizationId String       @unique
-  preferences    Json         @default("{}")
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-}
-
-model Membership {
-  id             String           @id @default(uuid())
-  organizationId String
-  userId         String
-  role           MemberRole       @default(MEMBER)
-  status         MembershipStatus @default(ACTIVE)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, userId])
-  @@index([userId, status])
-  @@index([organizationId, status, role])
-}
-
-model Invitation {
-  id              String           @id @default(uuid())
-  organizationId  String
-  email           String
-  role            MemberRole       @default(MEMBER)
-  tokenHash       String           @unique
-  status          InvitationStatus @default(PENDING)
-  invitedByUserId String
-  expiresAt       DateTime
-  acceptedAt      DateTime?
-  revokedAt       DateTime?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invitedBy       User             @relation("InvitationSentBy", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+model BusinessProfile {
+  id                String                   @id @default(uuid())
+  organizationId    String                   @unique
+  companyName       String?
+  websiteUrl        String?
+  description       String?
+  productsServices  Json                     @default("[]")
+  valueProposition  String?
+  targetCustomers   String?
+  targetGeography   String?
+  preferredLanguage String                   @default("en")
+  messagingTone     String?
+  companyContext    String?
+  claims            Json                     @default("[]")
+  status            BusinessProfileStatus    @default(DRAFT)
+  version           Int                      @default(1)
+  approvedAt        DateTime?
+  approvedByUserId  String?
+  approvedSnapshot  Json?
+  analysisMeta      Json?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  organization      Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  approvedBy        User?                    @relation("BusinessProfileApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  sources           BusinessProfileSource[]
+  versions          BusinessProfileVersion[]
+  analysisJobs      WebsiteAnalysisJob[]
+  icpProfiles       IcpProfile[]
 
   @@index([organizationId, status])
-  @@index([email, status])
 }
 
-model RefreshToken {
-  id                String    @id @default(uuid())
-  userId            String
-  tokenHash         String    @unique
-  familyId          String
-  expiresAt         DateTime
-  revokedAt         DateTime?
-  replacedByTokenId String?
-  userAgent         String?
-  ipAddress         String?
-  createdAt         DateTime  @default(now())
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+model BusinessProfileSource {
+  id             String          @id @default(uuid())
+  organizationId String
+  profileId      String
+  sourceUrl      String
+  title          String?
+  contentExcerpt String?
+  contentHash    String
+  httpStatus     Int?
+  fetchedAt      DateTime        @default(now())
+  createdAt      DateTime        @default(now())
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  profile        BusinessProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-  @@index([userId, revokedAt])
-  @@index([familyId])
+  @@unique([profileId, sourceUrl])
+  @@index([organizationId, profileId])
 }
 
-model PasswordResetToken {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+model BusinessProfileVersion {
+  id              String                @id @default(uuid())
+  organizationId  String
+  profileId       String
+  version         Int
+  status          BusinessProfileStatus
+  snapshot        Json
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  profile         BusinessProfile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdBy       User?                 @relation("BusinessProfileVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
-  @@index([userId, usedAt])
+  @@unique([profileId, version])
+  @@index([organizationId, profileId, createdAt])
 }
 
-model AuditLog {
-  id             String        @id @default(uuid())
-  organizationId String?
-  actorUserId    String?
-  action         String
-  resourceType   String
-  resourceId     String?
-  requestId      String?
-  ipAddress      String?
-  metadata       Json          @default("{}")
-  createdAt      DateTime      @default(now())
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  actor          User?         @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+model WebsiteAnalysisJob {
+  id                String                @id @default(uuid())
+  organizationId    String
+  profileId         String?
+  bullmqJobId       String?               @unique
+  websiteUrl        String
+  normalizedUrl     String
+  status            WebsiteAnalysisStatus @default(QUEUED)
+  progress          Int                   @default(0)
+  currentStep       String?
+  pagesFetched      Int                   @default(0)
+  errorCode         String?
+  errorMessage      String?
+  idempotencyKey    String
+  requestedByUserId String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  profile           BusinessProfile?      @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  requestedBy       User?                 @relation("WebsiteAnalysisRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
-  @@index([actorUserId, createdAt])
-  @@index([action, createdAt])
+  @@index([organizationId, idempotencyKey, status])
+}
+
+model IcpProfile {
+  id                String           @id @default(uuid())
+  organizationId    String
+  businessProfileId String?
+  name              String
+  description       String?
+  status            IcpStatus        @default(DRAFT)
+  origin            IcpOrigin        @default(MANUAL)
+  currentVersion    Int              @default(1)
+  activeVersionId   String?          @unique
+  industries        Json             @default("[]")
+  geographies       Json             @default("[]")
+  companySizes      Json             @default("[]")
+  jobTitles         Json             @default("[]")
+  departments       Json             @default("[]")
+  seniorities       Json             @default("[]")
+  keywords          Json             @default("[]")
+  exclusions        Json             @default("[]")
+  signals           Json             @default("[]")
+  evidence          Json             @default("[]")
+  metadata          Json?
+  activatedAt       DateTime?
+  activatedByUserId String?
+  createdByUserId   String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  businessProfile   BusinessProfile? @relation(fields: [businessProfileId], references: [id], onDelete: SetNull)
+  activatedBy       User?            @relation("IcpActivatedBy", fields: [activatedByUserId], references: [id], onDelete: SetNull)
+  createdBy         User?            @relation("IcpCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  versions          IcpVersion[]     @relation("IcpProfileVersions")
+  activeVersion     IcpVersion?      @relation("IcpActiveVersion", fields: [activeVersionId, id], references: [id, icpProfileId], onDelete: NoAction)
+
+  @@unique([id, organizationId])
+  @@unique([activeVersionId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId, status])
+  @@index([organizationId, createdAt])
+}
+
+model IcpVersion {
+  id                     String       @id @default(uuid())
+  organizationId         String
+  icpProfileId           String
+  version                Int
+  status                 IcpStatus
+  origin                 IcpOrigin    @default(MANUAL)
+  businessProfileVersion Int?
+  snapshot               Json
+  changeNote             String?
+  createdByUserId        String?
+  createdAt              DateTime     @default(now())
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  icpProfile             IcpProfile   @relation("IcpProfileVersions", fields: [icpProfileId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  activeForProfile       IcpProfile?  @relation("IcpActiveVersion")
+  createdBy              User?        @relation("IcpVersionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([id, icpProfileId])
+
+  @@unique([icpProfileId, version])
+  @@index([organizationId, icpProfileId, createdAt])
+  @@index([organizationId, status])
 }

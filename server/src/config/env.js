@@ -54,6 +54,32 @@ const envSchema = z.object({
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .optional(),
+  AI_PROVIDER: z.enum(["sarvam"]).default("sarvam"),
+  AI_MODEL: z.string().min(1).default("sarvam-105b"),
+  SARVAM_API_KEY: z.string().min(1).optional(),
+  SARVAM_API_BASE_URL: z
+    .string()
+    .url("SARVAM_API_BASE_URL must be a valid URL")
+    .default("https://api.sarvam.ai"),
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  AI_CHUNK_MAX_CHARS: z.coerce.number().int().min(2000).max(40000).default(14000),
+  OCR_LANGUAGE: z.literal("eng").default("eng"),
+  OCR_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
+  OCR_DPI: z.coerce.number().int().min(100).max(300).default(200),
+  OCR_MAX_PAGES: z.coerce.number().int().min(1).max(100).default(20),
+  OCR_PAGE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(30000),
+  OCR_BUDGET_MS: z.coerce.number().int().min(1000).max(300000).default(180000),
+  OCR_MAX_PIXELS: z.coerce.number().int().min(1000000).max(12000000).default(6000000),
+  OCR_MAX_DIMENSION: z.coerce.number().int().min(1500).max(6000).default(4096),
+  OCR_MIN_CONFIDENCE: z.coerce.number().int().min(50).max(95).default(65),
+  CRAWL_MAX_PAGES: z.coerce.number().int().min(1).max(20).default(8),
+  CRAWL_CONCURRENCY: z.coerce.number().int().min(1).max(5).default(3),
+  CRAWL_MAX_BROWSER_PAGES: z.coerce.number().int().min(0).max(10).default(4),
+  CRAWL_PAGE_TIMEOUT_MS: z.coerce.number().int().min(2000).max(30000).default(8000),
+  CRAWL_BROWSER_TIMEOUT_MS: z.coerce.number().int().min(5000).max(45000).default(15000),
+  CRAWL_MAX_PAGE_BYTES: z.coerce.number().int().min(65536).max(5242880).default(1048576),
+  CRAWL_ENABLE_BROWSER_FALLBACK: z.enum(["true", "false"]).default("true"),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .optional(),

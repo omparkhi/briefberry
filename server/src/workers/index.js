@@ -2,6 +2,7 @@ import "../config/env.js";
 import logger from "../config/logger.js";
 import { closeRedisConnections } from "../config/redis.js";
 import { createTestWorker } from "./test.worker.js";
+import { createWebsiteAnalysisWorker } from "./websiteAnalysis.worker.js";
 
 const workerProcessLogger = logger.child({ component: "worker-process" });
 
@@ -10,7 +11,8 @@ let shuttingDown = false;
 
 function startWorkers() {
   const testWorker = createTestWorker();
-  workers.push(testWorker);
+  const websiteAnalysisWorker = createWebsiteAnalysisWorker();
+  workers.push(testWorker, websiteAnalysisWorker);
 
   workerProcessLogger.info(
     { workerCount: workers.length },

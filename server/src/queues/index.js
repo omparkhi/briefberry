@@ -6,12 +6,21 @@ import {
   getTestQueueHealth,
   closeTestQueue,
 } from "./test.queue.js";
+import {
+  WEBSITE_ANALYSIS_QUEUE_NAME,
+  enqueueWebsiteAnalysisJob,
+  getWebsiteAnalysisQueueHealth,
+  closeWebsiteAnalysisQueue,
+} from "./websiteAnalysis.queue.js";
 
 export {
   TEST_QUEUE_NAME,
   enqueueTestJob,
   getTestJobStatus,
   getTestQueueHealth,
+  WEBSITE_ANALYSIS_QUEUE_NAME,
+  enqueueWebsiteAnalysisJob,
+  getWebsiteAnalysisQueueHealth,
 };
 
 export async function getQueuesHealth() {
@@ -26,11 +35,14 @@ export async function getQueuesHealth() {
   }
 
   try {
-    const testQueue = await getTestQueueHealth();
+    const [testQueue, websiteAnalysisQueue] = await Promise.all([
+      getTestQueueHealth(),
+      getWebsiteAnalysisQueueHealth(),
+    ]);
     return {
       healthy: true,
       redis,
-      queues: [testQueue],
+      queues: [testQueue, websiteAnalysisQueue],
     };
   } catch (err) {
     return {
@@ -43,5 +55,5 @@ export async function getQueuesHealth() {
 }
 
 export async function closeAllQueues() {
-  await closeTestQueue();
+  await Promise.allSettled([closeTestQueue(), closeWebsiteAnalysisQueue()]);
 }

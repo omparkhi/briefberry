@@ -1,25 +1,54 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { WorkspaceSidebar } from "./workspace/WorkspaceSidebar.jsx";
+import { WorkspaceTopbar } from "./workspace/WorkspaceTopbar.jsx";
+import { OnboardingFlow } from "./workspace/OnboardingFlow.jsx";
+import { BusinessProfileView } from "./workspace/BusinessProfileView.jsx";
+import { IcpsView } from "./workspace/IcpsView.jsx";
+import { WorkspaceSettingsView } from "./workspace/WorkspaceSettingsView.jsx";
+import { MembersView } from "./workspace/MembersView.jsx";
+import { InvitationsView } from "./workspace/InvitationsView.jsx";
+import { AuditLogView } from "./workspace/AuditLogView.jsx";
 
-const ROLE_OPTIONS = ["OWNER", "ADMIN", "MANAGER", "MEMBER"];
+const PATH_TO_TAB = {
+  "/workspace": "business-profile",
+  "/business-profile": "business-profile",
+  "/icps": "icps",
+  "/settings": "settings",
+  "/members": "members",
+  "/invitations": "invitations",
+  "/audit": "audit",
+  "/onboarding": "onboarding",
+};
+
+const TAB_TO_PATH = {
+  "business-profile": "/business-profile",
+  icps: "/icps",
+  settings: "/settings",
+  members: "/members",
+  invitations: "/invitations",
+  audit: "/audit",
+  onboarding: "/onboarding",
+};
 
 export function AcceptInviteView({ token, onNavigate }) {
-  const { refreshOrganizations } = useAuth();
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+  const { refresh } = useAuth();
 
   async function handleAccept() {
-    setError("");
     setStatus("loading");
+    setError("");
     try {
       const data = await apiRequest("/invitations/accept", {
         method: "POST",
         body: { token },
       });
-      await refreshOrganizations(data.organization.id);
-      setStatus("accepted");
-      setTimeout(() => onNavigate("/"), 600);
+      await refresh();
+      setResult(data.membership);
+      setStatus("done");
     } catch (err) {
       setError(err.message);
       setStatus("error");
@@ -27,25 +56,43 @@ export function AcceptInviteView({ token, onNavigate }) {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card">
-        <div className="brand">Briefberry</div>
-        <h1>Workspace invitation</h1>
-        <p className="subtitle">Accept this invitation to join the organization workspace.</p>
-        {status === "accepted" && (
-          <div className="alert alert-success">Invitation accepted! Redirecting...</div>
+    <div className="auth-shell font-body">
+      <div className="w-full max-w-md border border-default bg-surface p-8">
+        <h1 className="font-heading text-[22px] font-semibold text-heading">Accept invitation</h1>
+        <p className="mt-1 text-caption text-muted">
+          Join the invited Briefberry workspace with your current account.
+        </p>
+        {error && (
+          <div role="alert" className="mt-4 border border-[#f8cbd1] bg-[#fdecef] px-4 py-3 text-caption text-[#9c1f2e]">
+            {error}
+          </div>
         )}
-        {error && <div className="alert alert-error">{error}</div>}
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={handleAccept}
-          disabled={status === "loading" || status === "accepted"}
-        >
-          {status === "loading" ? "Accepting..." : "Accept invitation"}
-        </button>
-        <div className="auth-links">
-          <button type="button" className="link-btn" onClick={() => onNavigate("/")}>
+        {status === "done" && (
+          <div className="mt-4 border border-[#bce5cf] bg-[#e8f8f0] px-4 py-3 text-caption text-[#12693e]">
+            Invitation accepted! You joined as <strong>{result?.role}</strong>.
+          </div>
+        )}
+        {!token && (
+          <div role="alert" className="mt-4 border border-[#f8cbd1] bg-[#fdecef] px-4 py-3 text-caption text-[#9c1f2e]">
+            Missing invitation token.
+          </div>
+        )}
+        <div className="mt-5 flex flex-col gap-2.5">
+          {status !== "done" && token && (
+            <button
+              type="button"
+              onClick={handleAccept}
+              disabled={status === "loading"}
+              className="cursor-pointer bg-surface-dark px-5 py-2.5 text-caption font-medium text-on-dark hover:bg-ink-hover disabled:opacity-60"
+            >
+              {status === "loading" ? "Accepting..." : "Accept invitation"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate("/business-profile")}
+            className="cursor-pointer border border-default bg-surface px-5 py-2.5 text-caption font-medium text-primary hover:border-strong"
+          >
             Go to workspace
           </button>
         </div>
@@ -54,27 +101,27 @@ export function AcceptInviteView({ token, onNavigate }) {
   );
 }
 
-export function WorkspaceApp() {
-  const {
-    user,
-    organizations,
-    activeOrganization,
-    activeOrgId,
-    setActiveOrgId,
-    logout,
-    refreshOrganizations,
-  } = useAuth();
+export function WorkspaceApp({ pathname = "/workspace", onNavigate }) {
+  const { user, organizations, activeOrgId, setActiveOrgId, activeOrganization, logout, refresh } =
+    useAuth();
 
-  const [tab, setTab] = useState("settings");
+  const tab = PATH_TO_TAB[pathname] || "business-profile";
+
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  // Create workspace state
-  const [showCreateOrg, setShowCreateOrg] = useState(false);
+  // Business Profile / Onboarding state
+  const [bpBundle, setBpBundle] = useState(null);
+  const [bpLoadedForOrgId, setBpLoadedForOrgId] = useState(null);
+  const [dismissedOnboardingOrgIds, setDismissedOnboardingOrgIds] = useState({});
+  const [activeOnboardingOrgIds, setActiveOnboardingOrgIds] = useState({});
+
+  // Create organization form
   const [newOrgName, setNewOrgName] = useState("");
   const [creatingOrg, setCreatingOrg] = useState(false);
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
 
-  // Settings state
+  // Settings form
   const [orgForm, setOrgForm] = useState({ name: "", timezone: "UTC", locale: "en" });
   const orgName = orgForm.name || activeOrganization?.name || "";
   const orgTimezone = orgForm.timezone || activeOrganization?.timezone || "UTC";
@@ -96,12 +143,85 @@ export function WorkspaceApp() {
   const canRevokeInvites = role === "OWNER" || role === "ADMIN";
   const canReadAudit = role === "OWNER" || role === "ADMIN";
 
+  const navigateTo = useCallback(
+    (nextTab, explicitPath = null) => {
+      const targetPath = explicitPath || TAB_TO_PATH[nextTab] || "/business-profile";
+      if (onNavigate) {
+        onNavigate(targetPath);
+      } else {
+        window.history.pushState({}, "", targetPath);
+      }
+    },
+    [onNavigate]
+  );
+
   const handleSelectOrg = (id) => {
     setActiveOrgId(id);
     setOrgForm({ name: "", timezone: "UTC", locale: "en" });
+    setBpBundle(null);
+    setBpLoadedForOrgId(null);
     setNotice("");
     setError("");
     setLastInviteUrl("");
+  };
+
+  // Load business profile state for active org to decide whether to show first-time onboarding
+  useEffect(() => {
+    if (!activeOrgId) return;
+    let active = true;
+    apiRequest("/business-profile", {
+      headers: { "X-Organization-Id": activeOrgId },
+    })
+      .then((data) => {
+        if (!active) return;
+        setBpBundle(data);
+        setBpLoadedForOrgId(activeOrgId);
+        if (!data?.hasApprovedContext) {
+          setActiveOnboardingOrgIds((prev) => ({ ...prev, [activeOrgId]: true }));
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setBpBundle(null);
+        setBpLoadedForOrgId(activeOrgId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeOrgId]);
+
+  const showOnboarding =
+    tab === "onboarding" ||
+    (Boolean(activeOrgId) &&
+      bpLoadedForOrgId === activeOrgId &&
+      (role === "OWNER" || role === "ADMIN" || role === "MANAGER") &&
+      (!bpBundle?.hasApprovedContext || Boolean(activeOnboardingOrgIds[activeOrgId])) &&
+      !dismissedOnboardingOrgIds[activeOrgId]);
+
+  const handleFinishOnboarding = (targetTab = "icps") => {
+    if (activeOrgId) {
+      setDismissedOnboardingOrgIds((prev) => ({ ...prev, [activeOrgId]: true }));
+      setActiveOnboardingOrgIds((prev) => {
+        const next = { ...prev };
+        delete next[activeOrgId];
+        return next;
+      });
+    }
+    navigateTo(targetTab);
+  };
+
+  const handleNavigateTab = (nextTab, path) => {
+    if (activeOrgId) {
+      setDismissedOnboardingOrgIds((prev) => ({ ...prev, [activeOrgId]: true }));
+      setActiveOnboardingOrgIds((prev) => {
+        const next = { ...prev };
+        delete next[activeOrgId];
+        return next;
+      });
+    }
+    setNotice("");
+    setError("");
+    navigateTo(nextTab, path);
   };
 
   const loadMembers = useCallback(async () => {
@@ -133,13 +253,9 @@ export function WorkspaceApp() {
     let active = true;
     const load = async () => {
       try {
-        if (tab === "members") {
-          await loadMembers();
-        } else if (tab === "invitations") {
-          await loadInvitations();
-        } else if (tab === "audit") {
-          await loadAuditLogs();
-        }
+        if (tab === "members") await loadMembers();
+        else if (tab === "invitations") await loadInvitations();
+        else if (tab === "audit") await loadAuditLogs();
       } catch (err) {
         if (active) setError(err.message);
       }
@@ -164,7 +280,8 @@ export function WorkspaceApp() {
         method: "POST",
         body: { name: newOrgName.trim() },
       });
-      await refreshOrganizations(data.organization.id);
+      await refresh();
+      setActiveOrgId(data.organization.id);
       setNewOrgName("");
       setShowCreateOrg(false);
       setNotice(`Workspace "${data.organization.name}" created.`);
@@ -177,7 +294,6 @@ export function WorkspaceApp() {
 
   async function handleSaveSettings(e) {
     e.preventDefault();
-    if (!activeOrgId) return;
     setError("");
     setNotice("");
     setSavingSettings(true);
@@ -190,7 +306,7 @@ export function WorkspaceApp() {
           locale: orgLocale.trim(),
         },
       });
-      await refreshOrganizations(activeOrgId);
+      await refresh();
       setNotice("Workspace settings saved.");
     } catch (err) {
       setError(err.message);
@@ -199,13 +315,13 @@ export function WorkspaceApp() {
     }
   }
 
-  async function handleRoleChange(membershipId, newRole) {
+  async function handleRoleChange(membershipId, nextRole) {
     setError("");
     setNotice("");
     try {
       await apiRequest(`/organizations/${activeOrgId}/members/${membershipId}`, {
         method: "PATCH",
-        body: { role: newRole },
+        body: { role: nextRole },
       });
       await loadMembers();
       setNotice("Member role updated.");
@@ -241,7 +357,7 @@ export function WorkspaceApp() {
       setInviteEmail("");
       setLastInviteUrl(data.inviteUrl);
       await loadInvitations();
-      setNotice("Invitation created.");
+      setNotice(`Invitation created for ${data.invitation.email}.`);
     } catch (err) {
       setError(err.message);
     }
@@ -263,329 +379,133 @@ export function WorkspaceApp() {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">Briefberry</div>
+    <div className="flex min-h-screen bg-white font-body text-primary">
+      <WorkspaceSidebar
+        organizations={organizations}
+        activeOrgId={activeOrgId}
+        onSelectOrg={handleSelectOrg}
+        onToggleCreateOrg={() => setShowCreateOrg((v) => !v)}
+        activeTab={tab}
+        showOnboarding={showOnboarding}
+        onNavigateTab={handleNavigateTab}
+        canReadInvites={canReadInvites}
+        canReadAudit={canReadAudit}
+        onLogout={logout}
+      />
 
-        <div className="sidebar-section">
-          <div className="sidebar-label">Workspace</div>
-          {organizations.length > 0 && (
-            <select
-              className="org-select"
-              value={activeOrgId || ""}
-              onChange={(e) => handleSelectOrg(e.target.value)}
-            >
-              {organizations.map((org) => (
-                <option key={org.id} value={org.id}>
-                  {org.name} ({org.role})
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setShowCreateOrg((v) => !v)}
-          >
-            + New workspace
-          </button>
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <WorkspaceTopbar
+          activeTab={tab}
+          showOnboarding={showOnboarding}
+          user={user}
+        />
 
-        <nav className="sidebar-nav">
-          <button
-            type="button"
-            className={`nav-item ${tab === "settings" ? "active" : ""}`}
-            onClick={() => setTab("settings")}
-          >
-            Workspace settings
-          </button>
-          <button
-            type="button"
-            className={`nav-item ${tab === "members" ? "active" : ""}`}
-            onClick={() => setTab("members")}
-          >
-            Members &amp; roles
-          </button>
-          {canReadInvites && (
-            <button
-              type="button"
-              className={`nav-item ${tab === "invitations" ? "active" : ""}`}
-              onClick={() => setTab("invitations")}
-            >
-              Invitations
-            </button>
-          )}
-          {canReadAudit && (
-            <button
-              type="button"
-              className={`nav-item ${tab === "audit" ? "active" : ""}`}
-              onClick={() => setTab("audit")}
-            >
-              Audit log
-            </button>
-          )}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="user-pill">
-            <div className="user-name">{user?.name || user?.email}</div>
-            <div className="user-email">{user?.email}</div>
+        <main className="main-content flex-1">
+        {notice && (
+          <div role="status" className="border border-[#bce5cf] bg-[#e8f8f0] px-4 py-3 text-caption text-[#12693e]">
+            {notice}
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        {notice && <div className="alert alert-success">{notice}</div>}
-        {error && <div className="alert alert-error">{error}</div>}
+        )}
+        {error && (
+          <div role="alert" className="border border-[#f8cbd1] bg-[#fdecef] px-4 py-3 text-caption text-[#9c1f2e]">
+            {error}
+          </div>
+        )}
 
         {(showCreateOrg || organizations.length === 0) && (
-          <section className="card">
-            <h2>Create a workspace</h2>
-            <p className="subtitle">
+          <section className="border border-default bg-surface p-6 font-body">
+            <h2 className="font-heading text-[20px] font-semibold text-heading">
+              Create a workspace
+            </h2>
+            <p className="mt-1 text-caption text-muted">
               Workspaces isolate team members, settings, campaigns, and audit logs.
             </p>
-            <form onSubmit={handleCreateOrg} className="inline-form">
+            <form onSubmit={handleCreateOrg} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
               <input
                 type="text"
                 placeholder="Workspace name (e.g., Acme Sales)"
                 value={newOrgName}
                 onChange={(e) => setNewOrgName(e.target.value)}
                 required
+                className="flex-1 border border-default bg-surface px-3.5 py-2 text-caption"
               />
-              <button type="submit" className="btn btn-primary" disabled={creatingOrg}>
+              <button
+                type="submit"
+                disabled={creatingOrg}
+                className="cursor-pointer whitespace-nowrap bg-surface-dark px-5 py-2 text-caption font-medium text-on-dark hover:bg-ink-hover disabled:opacity-60"
+              >
                 {creatingOrg ? "Creating..." : "Create"}
               </button>
             </form>
           </section>
         )}
 
-        {activeOrganization && tab === "settings" && (
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2>Workspace settings</h2>
-                <p className="subtitle">
-                  Slug: <code>{activeOrganization.slug}</code> · Your role:{" "}
-                  <span className="badge">{role}</span>
-                </p>
-              </div>
-            </div>
-            <form onSubmit={handleSaveSettings} className="stack max-w-md">
-              <label>
-                <span>Workspace name</span>
-                <input
-                  type="text"
-                  value={orgName}
-                  onChange={(e) => setOrgForm((f) => ({ ...f, name: e.target.value }))}
-                  disabled={!canEditOrg}
-                  required
-                />
-              </label>
-              <label>
-                <span>Timezone</span>
-                <input
-                  type="text"
-                  value={orgTimezone}
-                  onChange={(e) => setOrgForm((f) => ({ ...f, timezone: e.target.value }))}
-                  disabled={!canEditOrg}
-                />
-              </label>
-              <label>
-                <span>Locale</span>
-                <input
-                  type="text"
-                  value={orgLocale}
-                  onChange={(e) => setOrgForm((f) => ({ ...f, locale: e.target.value }))}
-                  disabled={!canEditOrg}
-                />
-              </label>
-              {canEditOrg && (
-                <button type="submit" className="btn btn-primary" disabled={savingSettings}>
-                  {savingSettings ? "Saving..." : "Save changes"}
-                </button>
-              )}
-            </form>
-          </section>
+        {activeOrganization && showOnboarding && bpLoadedForOrgId === activeOrgId && (
+          <OnboardingFlow
+            key={`onb-${activeOrgId}`}
+            organization={activeOrganization}
+            organizationId={activeOrgId}
+            user={user}
+            role={role}
+            initialBundle={bpBundle}
+            onBundleChange={setBpBundle}
+            onFinishToWorkspace={handleFinishOnboarding}
+          />
         )}
 
-        {activeOrganization && tab === "members" && (
-          <section className="card">
-            <h2>Members &amp; roles</h2>
-            <p className="subtitle">All role and access checks are enforced server-side.</p>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>Role</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((m) => (
-                    <tr key={m.id}>
-                      <td>
-                        <div className="strong">{m.user.name || "—"}</div>
-                        <div className="muted">{m.user.email}</div>
-                      </td>
-                      <td>
-                        {canManageMembers && m.user.id !== user?.id && (role === "OWNER" || m.role !== "OWNER") ? (
-                          <select
-                            value={m.role}
-                            onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                          >
-                            {ROLE_OPTIONS.filter((r) => role === "OWNER" || r !== "OWNER").map((r) => (
-                              <option key={r} value={r}>
-                                {r}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="badge">{m.role}</span>
-                        )}
-                      </td>
-                      <td>
-                        {canManageMembers && m.user.id !== user?.id && m.role !== "OWNER" ? (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleRemoveMember(m.id)}
-                          >
-                            Remove
-                          </button>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+        {activeOrganization && !showOnboarding && tab === "business-profile" && (
+          <BusinessProfileView key={activeOrgId} organizationId={activeOrgId} role={role} />
         )}
 
-        {activeOrganization && tab === "invitations" && canReadInvites && (
-          <section className="card">
-            <h2>Invitations</h2>
-            <p className="subtitle">Invite teammates with scoped roles and expiring links.</p>
-            <form onSubmit={handleCreateInvitation} className="inline-form">
-              <input
-                type="email"
-                placeholder="teammate@company.com"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                required
-              />
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-                {(role === "OWNER"
-                  ? ["ADMIN", "MANAGER", "MEMBER"]
-                  : role === "ADMIN"
-                    ? ["ADMIN", "MANAGER", "MEMBER"]
-                    : ["MEMBER"]
-                ).map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="btn btn-primary">
-                Send invite
-              </button>
-            </form>
-            {lastInviteUrl && (
-              <div className="alert alert-info">
-                <div className="strong">Share this single-use invite link:</div>
-                <code className="wrap">{lastInviteUrl}</code>
-              </div>
-            )}
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invitations.map((inv) => (
-                    <tr key={inv.id}>
-                      <td>{inv.email}</td>
-                      <td>
-                        <span className="badge">{inv.role}</span>
-                      </td>
-                      <td>{inv.status}</td>
-                      <td>
-                        {canRevokeInvites && inv.status === "PENDING" ? (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleRevokeInvitation(inv.id)}
-                          >
-                            Revoke
-                          </button>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {invitations.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="muted">
-                        No invitations yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+        {activeOrganization && !showOnboarding && tab === "icps" && (
+          <IcpsView key={activeOrgId} organizationId={activeOrgId} role={role} />
         )}
 
-        {activeOrganization && tab === "audit" && canReadAudit && (
-          <section className="card">
-            <h2>Audit log</h2>
-            <p className="subtitle">Security-sensitive events for this workspace.</p>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Action</th>
-                    <th>Actor</th>
-                    <th>Resource</th>
-                    <th>Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td>
-                        <code>{log.action}</code>
-                      </td>
-                      <td>{log.actor?.email || "—"}</td>
-                      <td>{log.resourceType}</td>
-                      <td className="muted">{new Date(log.createdAt).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                  {auditLogs.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="muted">
-                        No audit events recorded yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+        {activeOrganization && !showOnboarding && tab === "settings" && (
+          <WorkspaceSettingsView
+            organization={activeOrganization}
+            role={role}
+            canEditOrg={canEditOrg}
+            orgName={orgName}
+            orgTimezone={orgTimezone}
+            orgLocale={orgLocale}
+            onChangeField={(field, value) => setOrgForm((f) => ({ ...f, [field]: value }))}
+            onSave={handleSaveSettings}
+            saving={savingSettings}
+          />
         )}
-      </main>
+
+        {activeOrganization && !showOnboarding && tab === "members" && (
+          <MembersView
+            members={members}
+            currentUserId={user?.id}
+            role={role}
+            canManageMembers={canManageMembers}
+            onRoleChange={handleRoleChange}
+            onRemoveMember={handleRemoveMember}
+          />
+        )}
+
+        {activeOrganization && !showOnboarding && tab === "invitations" && canReadInvites && (
+          <InvitationsView
+            role={role}
+            inviteEmail={inviteEmail}
+            inviteRole={inviteRole}
+            onChangeEmail={setInviteEmail}
+            onChangeRole={setInviteRole}
+            onCreateInvitation={handleCreateInvitation}
+            lastInviteUrl={lastInviteUrl}
+            invitations={invitations}
+            canRevokeInvites={canRevokeInvites}
+            onRevokeInvitation={handleRevokeInvitation}
+          />
+        )}
+
+        {activeOrganization && !showOnboarding && tab === "audit" && canReadAudit && (
+          <AuditLogView auditLogs={auditLogs} />
+        )}
+        </main>
+      </div>
     </div>
   );
 }

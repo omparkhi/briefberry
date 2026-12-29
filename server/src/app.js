@@ -16,6 +16,8 @@ import jobsRoutes from "./routes/jobs.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import organizationRoutes from "./modules/organizations/organization.routes.js";
 import invitationRoutes from "./modules/invitations/invitation.routes.js";
+import businessProfileRoutes from "./modules/business-profile/businessProfile.routes.js";
+import icpRoutes from "./modules/icps/icp.routes.js";
 
 const app = express();
 
@@ -36,6 +38,8 @@ app.use("/api/v1/jobs", jobsRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/organizations", organizationRoutes);
 app.use("/api/v1/invitations", invitationRoutes);
+app.use("/api/v1/business-profile", businessProfileRoutes);
+app.use("/api/v1/icps", icpRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
