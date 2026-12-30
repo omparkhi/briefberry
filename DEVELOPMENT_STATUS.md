@@ -1,21 +1,34 @@
 # Briefberry — Development Status & Checkpoint
 
-**Last Updated:** 2026-12-28  
-**Branch:** `main` @ `0dae870` (with uncommitted M02, M03, and UI modularization work)  
+**Last Updated:** 2026-12-29 (Phase 03D stabilization)  
+**Branch:** `main` · **Recovery checkpoint commit:** `d1f999a` (plus Phase 03D edits; not pushed)  
 **Source of Truth:** `docs/AI_Sales_Marketing_Master_Development_Tracker.xlsx`
 
-## Onboarding redesign checkpoint — 2026-12-28
+> **Sequencing Clarification (Implementation Phases vs Roadmap Milestones):**  
+> *Phase 03C* (Intelligent OCR Fallback), *Phase 03D* (Project Stabilization & Handover), and *Phase 04* (**Live AI Business Research Experience**) are **onboarding implementation subphases within M02**. They are **NOT** the `M04` roadmap milestone (**Lead Discovery**). Neither **Phase 04** nor **M04** has started.
 
-**Phase 03C implemented for review.** This is an M02 onboarding subphase. Phase 04 has not started. The older module matrix below predates these changes.
+## Next Approved Phase
+- **Pending user approval:** **Phase 04 — Live AI Business Research Experience** (M02 onboarding subphase).  
+- **Do not start** `M04-T001` (Lead Discovery) or any new roadmap milestone until explicitly approved.
 
-- **M02-T002** — Authenticated edit permission, scoped uploads and the decision before analysis remain in place. The API leases one shared Redis OCR slot by default. A loopback Redis test with simultaneous mixed uploads returned one success and one OCR_BUSY, released the slot, verified the 86,400-second TTL, denied a second workspace and uploader, and preserved native and scanned page order.
-- **M02-T003** — Native PDF.js text plus selective offline Tesseract OCR for English printed pages. Five 5 MiB files, 100 pages per PDF. DOCX body and UTF-8 TXT remain text-only. Combined OCR defaults to 20 pages and 180 seconds. Staged evidence retains page offsets and extraction issues. Up to 30,000 characters per document enter the existing bounded untrusted Sarvam context. Original bytes are discarded. Workspace source excerpts and evidence can survive the temporary Redis key. See [architecture and deployment](docs/02_SYSTEM_ARCHITECTURE.md).
-- **M02-T004** — Upload bytes and actual page events drive status in the existing dialog. Incomplete results require explicit consent, also checked server-side. Retry, removal, skip, manual onboarding and refresh recovery remain available. Reselect files after reload.
-- **Verification** — Server npm run check and npm test -- --pool=threads --maxWorkers=1 passed 84 tests across 13 files. Client npm run lint and npm run build passed (512.20 kB chunk warning). Chromium playwright test m02-onboarding.spec.js --trace off --timeout=90000 passed 9 cases with intercepted APIs. No paid AI request. The live queue-to-Sarvam path and production load remain unverified.
+## Phase 03D Stabilization Summary (2026-12-29)
+1. **Git Recovery Checkpoint:** Created local commit `d1f999a` on `main` (no remote push). Added `/client.zip` (65.5 MB accidental archive) and `client/e2e/.last-run-ids.json` to `.gitignore`; confirmed `server/.env` remains ignored.
+2. **`M02-T004` Claim Attribution Integrity Hardened:**
+   - Removed `confirmedAt`, `confirmedByUserId`, `originalAiValue`, and `originalAiSourceType` from `claimUpdateSchema` in `server/src/modules/business-profile/businessProfile.routes.js`.
+   - Updated `normalizeClaimForSave()` in `server/src/modules/business-profile/businessProfile.repository.js` to require explicit `userConfirmed === true` against a matching stored DB claim, derive confirmation actor & timestamp strictly server-side, preserve trusted DB `evidence`/`sourceUrl`/`confidence`/`originalAiValue`/`originalAiSourceType`, and downgrade unseen or missing-intent `USER_CONFIRMED` claims to `INFERRED`.
+   - Added focused regression tests in `server/tests/businessProfileIntegrity.test.js` (spoofed metadata, missing intent, fabricated unseen claim, subsequent edit re-stamping, unauthorized `MEMBER` 403).
+3. **Playwright Workspace Dropdown Repair:** Added shared dropdown helpers (`openWorkspaceSwitcher`, `selectWorkspaceByName`, `openNewWorkspaceForm`, `getWorkspaceSwitcherText`) in `client/e2e/workspace.js` and updated `client/e2e/m01-t006.spec.js` away from legacy `select.org-select` / `.badge` selectors without modifying production UI. (`m02-v2-business-profile.spec.js` and `m03-t004-icps.spec.js` already used `selectedWorkspaceId`.)
+4. **Docs Reconciled:** Updated `AGENTS.md` (tool-agnostic + OCR + Phase vs Milestone rules), `BRIEFBERRY_HANDOVER.md` (reference only, no duplicate status tables), and this file.
+5. **Tracker Inspected (no edits made):** `Engineering Tasks` `Q16–Q18` hold Phase 03C notes; `M02` and `M03` task statuses remain `Not Started` pending full exit evidence. **Suspected `Dashboard!A8` formula bug reported:** `=IFERROR(B5/B4,0)` references empty cells instead of `=IFERROR(C5/A5,0)` (`13/64 = 20.31%`).
 
-### Phase 03C development benchmark
+## Phase 03C — Offline OCR Fallback (Implemented, M02 Onboarding Subphase)
+- **M02-T002:** Authenticated edit permission, per-user rate-limited upload (`15/min`), Redis-scoped staging (`onboarding:document:{org}:{user}:{id}`, `86400s` TTL), and Redis OCR slot lease (`briefberry:ocr:slot:*`, default concurrency `1`, Lua atomic release, `429 OCR_BUSY`).
+- **M02-T003:** Native PDF.js text plus selective **offline English printed-text OCR** (`@tesseract.js-data/eng`, `cacheMethod: "none"`, no CDN). Limits: 5 × 5 MiB files, 100 pages/PDF, combined OCR default 20 pages / 180s, 30,000 chars/doc. DOCX (`yauzl` + `saxes`) and UTF-8 TXT remain text-only. Isolated child parser (`env: {}`, `192 MB` heap limit) with external watchdog. Original bytes are discarded after parsing.
+- **M02-T004:** Streaming NDJSON OCR progress in `OnboardingConversation.jsx`; partial results require explicit consent checked server-side.
+- **OCR Limitations:** English printed PDFs only; handwritten/poor/non-English scans unsupported; no production Linux load test yet; live queue-to-Sarvam path with OCR attachments remains unverified.
 
-Windows x64, Node 24.20.0, i3-1215U, 7.69 GiB RAM. Run node scripts/benchmarkOcr.js from server with LOG_LEVEL=silent. One measured run per case after the final confidence filter. Synthetic 1200 × 1600 grayscale English pages with six clean lines. Fixture generation excluded. Parser network access blocked using tests/fixtures/offline.cjs. No Redis lease or AI latency is included.
+### Phase 03C Development Benchmark (Previously Reported)
+Windows x64, Node 24.20.0, i3-1215U, 7.69 GiB RAM (`node scripts/benchmarkOcr.js`, synthetic grayscale English pages, network blocked, no Redis/AI latency):
 
 |Pages|OCR attempts|Init ms|Total s|s per input page|Peak parser MiB|CPU, one core = 100%|Local health p95 / max ms|Word accuracy|
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -24,39 +37,37 @@ Windows x64, Node 24.20.0, i3-1215U, 7.69 GiB RAM. Run node scripts/benchmarkOcr
 |10 scans|10|961|20.20|2.02|219.2|103.2%|29.3 / 57.1|100%|
 |2 native + 2 scans|2|522|4.83|1.21|214.3|121.4%|20.4 / 20.7|100%|
 
-Peak RSS and CPU use process.resourceUsage for the parser including OCR, sampled before exit. CPU divides user plus system time by full wall time. The API served 315 loopback health probes. Accuracy is one minus normalized word edit distance ignoring case and punctuation. These controlled results cannot predict real-world performance on noisy, rotated or complex pages.
+## Module Status Matrix (Reconciled)
 
-Installed English model 2,952,873 bytes compressed. Full local server dependencies increased from 494,778,362 to 560,525,648 bytes immediately after installation (+62.7 MiB). Local non-dev dependency estimate 509,204,902 bytes plus 252,188 bytes server source, 32,480 bytes Prisma and 2,340,643 bytes client dist, approximately 488.1 MiB. This is a lockfile-classified local file estimate, excluding Node, OS, browser binaries, data services and runtime overhead. Measure the target production artifact separately.
-
-- **Tracker** — Engineering Tasks Q16–Q18 contain notes only. Task IDs, milestones, status, percentages, styles and formulas remain unchanged.
-
-## Module Status Matrix
-
-| Module | Feature | Status | Key Verification |
+| Module | Scope | Codebase Status | Notes |
 | --- | --- | --- | --- |
-| **M00** | Repo, Vite, Express, PG/Prisma, Redis/BullMQ, Zod env, Pino logs, CI | **Verified Complete** | `env.test.js`, `health.test.js`, `middleware.test.js`, `ci.yml` |
-| **M01** | Auth, HTTP-only cookies, orgs, memberships, invites, RBAC, tenant isolation, audit logs | **Verified Complete** | `permissions.test.js`, `m01-t006.spec.js` (8/8 prior run) |
-| **M02** | Multi-page crawl + Playwright SPA fallback + `robots.txt` + `sitemap.xml` + `apex ↔ www` | **Verified Complete** | `urlSafety.test.js` (7/7), `crawler.test.js` (7/7), live Attendify & Cal.com runs |
-| **M02** | Sarvam `sarvam-105b` v2 extraction, editable 14 fields, `USER_CONFIRMED`, non-destructive sources, full `approvedSnapshot` | **Verified Complete** | `businessProfileAi.test.js` (8/8), `businessProfileIntegrity.test.js` (5/5), `m02-v2-business-profile.spec.js` (5/5) |
-| **M03-T001** | `IcpProfile` & `IcpVersion` schema, composite FKs, immutability trigger | **Verified Complete** | `icpSchema.test.js` (5/5), live PG negative FK & trigger tests |
-| **M03-T002** | `/api/v1/icps` CRUD, row-locked versioning, activate, archive, versions, RBAC | **Verified Complete** | `icps.test.js` (4/4), live PG 5-way concurrency test (`[1..6]`) |
-| **M03-T003** | `POST /api/v1/icps/suggest` (Sarvam `sarvam-105b`) + strict evidence sanitization | **Verified Complete** | `icpSuggestion.test.js` (6/6), live Sarvam smoke test (`anyUserConfirmed: false`) |
-| **M03-T004** | ICP management UI, editor, evidence, history, activation confirm, provider filter mapping | **Verified Complete** | `m03-t004-icps.spec.js` (4/4), `eslint`, `vite build` |
-| **UI Polish** | Modular workspace routes (`/business-profile`, `/icps`, `/settings`, `/members`, `/invitations`, `/audit`), collapsible sidebar w/ compact `"b"` icon, white workspace dropdown w/ `+ New workspace`, sticky topbar, pure white bg | **Implemented & Build Verified** | `eslint` (0 errors), `vite build` (2,730 modules) |
-| **M04–M14** | Lead discovery, signals, enrichment, scoring, agents, copywriting, outreach, inbox, CRM, analytics, billing | **Planned — Not Started** | — |
+| **M00** | Repo, Vite, Express, PG/Prisma, Redis/BullMQ, Zod env, Pino logs, CI | Implemented (Tracker: Completed) | `env`, `health`, `middleware` pass; clean-checkout replay/Compose & live Redis probe remain open per audit |
+| **M01** | Auth, HTTP-only cookies, orgs, memberships, invites, RBAC, tenant isolation, audit logs | Implemented (Tracker: Completed) | `permissions` pass; `m01-t006.spec.js` selectors updated (needs live API to re-run); email reset delivery pending |
+| **M02** | Multi-page crawl + Playwright SPA fallback, Sarvam `sarvam-105b` v2, 14 fields, `USER_CONFIRMED`, full `approvedSnapshot` + **Phase 03C** offline OCR + **Phase 03D** attribution fix | Implemented / Partial (Tracker: Not Started, `Q16–Q18` notes) | Backend integrity & OCR suites pass; live Sarvam + OCR run & Attendify SPA timeout investigation remain open |
+| **M03** | `IcpProfile`/`IcpVersion` immutable trigger + composite FKs, `/api/v1/icps`, Sarvam `/suggest` sanitizer, ICP UI & filter preview | Implemented / Partial (Tracker: Not Started) | Backend schema/API/AI suites pass; `m03-t004-icps.spec.js` needs live API to re-run |
+| **Phase 04 (M02)** | Live AI Business Research Experience | **Not Started** | Next approved onboarding phase (awaiting approval) |
+| **M04–M14** | Lead discovery, signals, enrichment, scoring, agents, copywriting, outreach, inbox, CRM, analytics, billing | **Not Started** | Do not start until approved |
 
-## Latest Test Results
-- `server`: `npm run check` passed · `npx prisma validate` passed · **11/11 Vitest suites (68/68 tests) passed**
-- `client`: `npm run lint` passed (0 errors) · `npm run build` passed (2,730 modules)
-- Playwright E2E: passed prior to the latest custom-dropdown sidebar refactor (needs selector update — see P0 below).
+## Verification Results
 
-## Known Issues & Tech Debt
-1. **[P0 / Medium]** Update Playwright E2E specs (`m01-t006`, `m02-v2-business-profile`, `m03-t004-icps`) from old native `select.org-select` to the new custom workspace dropdown in `WorkspaceSidebar.jsx`.
-2. **[P0 / Medium]** Investigate why the latest local Attendify crawl reported `1 fetched / 6 failed`.
-3. **[P0 / Low]** Commit the verified M02 + M03 + UI modularization changes on `main` (pending user approval).
-4. **[P1]** Begin **M04 (AI Lead Discovery)**: `M04-T001` → `M04-T002` → `M04-T003` → `M04-T004` (evaluate Apollo/PDL) → `M04-T005` → `M04-T006`.
-5. **[P2]** Production OS/VPC egress firewall for Chromium DNS rebinding; real email delivery for invites/password resets; DB backup/restore drill (`QA-020`); Sentry monitoring; update Excel tracker (`docs/AI_Sales_Marketing_Master_Development_Tracker.xlsx`).
-6. **[P3]** Wire topbar `Search workspace (⌘K)` and notification bell; homepage hero URL → onboarding handoff; ICP snapshot visual diff viewer; tag/chip inputs in ICP editor; remove unreferenced `client.zip` and `client/src/assets/briefberry.png`.
+### Newly Verified in Phase 03D (2026-12-29, Sarvam mocked — zero paid API calls)
+- `server`: `npm run check` **passed** · `npx prisma validate` **passed** · `npm test -- --pool=threads --maxWorkers=1` **passed — 13/13 files, 85/85 tests** (`116.43s`)
+- `client`: `npm run lint` **passed (0 errors)** · `npm run build` **passed (2,731 modules, `28.75s`; chunk warning: `index-DGND2F3I.js` 512.20 kB)**
+- `client` Playwright (`m02-onboarding.spec.js --trace off --timeout=90000`): **9/9 passed (`34.0s`, intercepted APIs)**
+- `client` Playwright (`npx playwright test --list`): **26 tests discovered across 4 files**
+
+### Not Executed in Phase 03D / Previously Reported Only
+- Live-backend Playwright specs (`m01-t006.spec.js` [8], `m02-v2-business-profile.spec.js` [5], `m03-t004-icps.spec.js` [4]): **NOT executed in Phase 03D** because local API (`localhost:5000`) was offline. (Previously reported passing prior to the custom workspace dropdown refactor.)
+- Live Sarvam queue-to-extraction path with OCR document attachments: **unverified** (no paid API calls executed).
+- Phase 03C benchmark table above: **previously reported** (not re-run in Phase 03D).
+
+## Remaining Blockers & Open Debt
+1. **[Live E2E Verification]** Start local PostgreSQL, Redis, API (`:5000`), and worker to run `m01-t006.spec.js`, `m02-v2-business-profile.spec.js`, and `m03-t004-icps.spec.js` against the updated dropdown helpers.
+2. **[M02-T003]** Investigate Attendify SPA crawl timeouts (`1 fetched / 6 failed` at `15,000 ms` `page.goto`).
+3. **[OCR / Prod]** Live Sarvam + OCR integration verification; production Linux load test; English printed text only.
+4. **[Security / Prod]** OS/VPC egress firewall for Chromium DNS rebinding; restrict `/api/v1/jobs/test` and write-capable `GET /api/v1/db-health` outside development; real email delivery for password resets/invites; DB backup/restore drill (`QA-020`).
+5. **[Tracker]** Fix `Dashboard!A8` formula (`=IFERROR(B5/B4,0)` → `=IFERROR(C5/A5,0)`) once approved; reconcile `M02`/`M03` tracker rows when exit evidence is complete.
+6. **[Minor UI / Cleanup]** Vite `512.20 kB` chunk warning; wire topbar search/bell and homepage hero URL handoff; review unreferenced `client/src/assets/briefberry.png`.
 
 ## Working Modules — Do Not Unnecessarily Rewrite
 - `server/src/modules/auth/*`, `organizations/*`, `memberships/*`, `invitations/*`, `permissions/*`, `audit/*`

@@ -548,4 +548,109 @@ describe("M02 Business Context Integrity (Repository + API Integration)", () => 
       .set("X-Organization-Id", orgB.id);
     expect(crossTenantDeny.status).toBe(403);
   });
+
+  it("ignores spoofed claim attribution metadata and requires explicit intent against a stored claim", async () => {
+    await seedOrgAProfile();
+
+    const spoofedAt = "2020-01-01T00:00:00.000Z";
+    const beforeSave = Date.now();
+    const res = await request(app)
+      .put("/api/v1/business-profile")
+      .set("Authorization", `Bearer ${managerToken}`)
+      .set("X-Organization-Id", orgA.id)
+      .send({
+        claims: [
+          {
+            field: "Core Tech",
+            value: "Browser-based face recognition (verified)",
+            sourceType: "USER_CONFIRMED",
+            userConfirmed: true,
+            confirmedByUserId: owner.id, // Spoofed actor — must be ignored!
+            confirmedAt: spoofedAt, // Spoofed timestamp — must be ignored!
+            originalAiValue: "Forged original value", // Spoofed provenance — must be ignored!
+            originalAiSourceType: "UNKNOWN", // Spoofed type — must be ignored!
+            evidence: "Forged evidence text", // Must preserve trusted DB evidence!
+            sourceUrl: "https://acme-m02.example/",
+          },
+          {
+            field: "Pricing",
+            value: "SaaS subscription",
+            sourceType: "USER_CONFIRMED", // Missing explicit userConfirmed: true
+            sourceUrl: "https://acme-m02.example/pricing",
+          },
+          {
+            field: "Fabricated Claim",
+            value: "Zero competitors exist",
+            sourceType: "USER_CONFIRMED",
+            userConfirmed: true, // No matching stored claim — cannot be confirmed!
+            sourceUrl: "https://acme-m02.example/made-up",
+          },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    const [confirmed, missingIntent, fabricated] = res.body.profile.claims;
+
+    // 1. Legitimate stored claim confirmed with server-derived actor/time & DB provenance
+    expect(confirmed.sourceType).toBe("USER_CONFIRMED");
+    expect(confirmed.userConfirmed).toBe(true);
+    expect(confirmed.confirmedByUserId).toBe(manager.id);
+    expect(confirmed.confirmedAt).not.toBe(spoofedAt);
+    expect(Date.parse(confirmed.confirmedAt)).toBeGreaterThanOrEqual(beforeSave - 1000);
+    expect(confirmed.originalAiValue).toBe("Browser-based face recognition");
+    expect(confirmed.originalAiSourceType).toBe("SOURCE");
+    expect(confirmed.evidence).toBe("Runs on any camera browser.");
+
+    // 2. sourceType: "USER_CONFIRMED" without userConfirmed: true is downgraded
+    expect(missingIntent.userConfirmed).toBe(false);
+    expect(missingIntent.sourceType).toBe("INFERRED");
+    expect(missingIntent.confirmedByUserId).toBeNull();
+    expect(missingIntent.confirmedAt).toBeNull();
+
+    // 3. Unseen fabricated claim cannot become USER_CONFIRMED
+    expect(fabricated.userConfirmed).toBe(false);
+    expect(fabricated.sourceType).toBe("INFERRED");
+    expect(fabricated.confirmedByUserId).toBeNull();
+    expect(fabricated.confirmedAt).toBeNull();
+
+    // 4. Subsequent edit by owner re-stamps owner as confirmer while preserving original AI value
+    const editRes = await request(app)
+      .put("/api/v1/business-profile")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .set("X-Organization-Id", orgA.id)
+      .send({
+        claims: [
+          {
+            field: "Core Tech",
+            value: "Browser-based face recognition (final)",
+            sourceType: "USER_CONFIRMED",
+            userConfirmed: true,
+            sourceUrl: "https://acme-m02.example/",
+          },
+        ],
+      });
+    expect(editRes.status).toBe(200);
+    const updated = editRes.body.profile.claims[0];
+    expect(updated.confirmedByUserId).toBe(owner.id);
+    expect(updated.originalAiValue).toBe("Browser-based face recognition");
+    expect(updated.originalAiSourceType).toBe("SOURCE");
+
+    // 5. Unauthorized MEMBER cannot confirm claims
+    const unauthRes = await request(app)
+      .put("/api/v1/business-profile")
+      .set("Authorization", `Bearer ${memberToken}`)
+      .set("X-Organization-Id", orgA.id)
+      .send({
+        claims: [
+          {
+            field: "Core Tech",
+            value: "Unauthorized confirmation",
+            sourceType: "USER_CONFIRMED",
+            userConfirmed: true,
+            sourceUrl: "https://acme-m02.example/",
+          },
+        ],
+      });
+    expect(unauthRes.status).toBe(403);
+  });
 });

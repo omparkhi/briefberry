@@ -1,10 +1,12 @@
-# Briefberry — Complete Engineering Audit & AI Development Handover
+# Briefberry — Architecture & Engineering Reference
 
-**Prepared for:** OpenAI Codex (migration from Google Antigravity)  
-**Audit Date:** 2026-12-28  
-**Mode:** Read-only audit. Zero application code, migrations, dependencies, or secrets were modified.  
+**Maintained for:** Any AI coding assistant or engineer working on Briefberry  
+**Initial Audit Date:** 2026-12-28 · **Updated:** 2026-12-29 (Phase 03D stabilization)  
 **Repository Root:** `E:\tars\briefberry`  
-**Branch / HEAD:** `main` @ `0dae870` (with uncommitted M02, M03, and UI polish work — see Section 13)
+**Recovery Checkpoint:** `d1f999a` on `main` (see `DEVELOPMENT_STATUS.md` for live checkpoint status)  
+**Primary Execution Tracker:** `docs/AI_Sales_Marketing_Master_Development_Tracker.xlsx` (do not duplicate status tables here)
+
+> **Important Sequencing Note:** *Phase 03C* (Intelligent OCR Fallback), *Phase 03D* (Stabilization), and *Phase 04* (Live AI Business Research Experience) are **onboarding subphases within M02** — they are **not** the `M04` roadmap milestone (Lead Discovery). See `DEVELOPMENT_STATUS.md` for current test results, OCR metrics, and the exact next approved phase.
 
 ---
 
@@ -20,7 +22,7 @@
   - **Post-MVP (Stages 2–9):** WhatsApp automation, AI voice agent, social media marketing, ads, B2C acquisition, human sales workforce, founder WhatsApp assistant, outcome-trained intelligence.
 - **Core value proposition:** *"Enter your website. Briefberry learns your business, proposes evidence-backed ICPs, and helps you reach high-intent buyers."*
 - **User roles:** `OWNER`, `ADMIN`, `MANAGER`, `MEMBER` (all enforced server-side via RBAC middleware).
-- **Current stage:** **M00, M01, M02, and M03 (T001–T004) are implemented and verified.** **M04 (AI Lead Discovery) has not started.**
+- **Current stage:** See `DEVELOPMENT_STATUS.md` for live verification status. `M00`–`M03` and `Phase 03C` (offline OCR fallback) are implemented; `M02-T004` claim attribution integrity was hardened in `Phase 03D`. `Phase 04` (Live AI Business Research Experience — an M02 onboarding subphase) and roadmap milestone `M04` (Lead Discovery) have **not** started.
 - **Source of truth:** `docs/AI_Sales_Marketing_Master_Development_Tracker.xlsx` (8 sheets: `Dashboard`, `Product Roadmap`, `Engineering Tasks`, `Integrations`, `DB & API`, `Sprints & Milestones`, `QA & Bugs`, `Decisions & Risks`).
 
 ---

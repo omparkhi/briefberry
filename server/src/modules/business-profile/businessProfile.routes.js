@@ -36,10 +36,6 @@ const claimUpdateSchema = z.object({
   evidence: z.string().max(600).nullable().optional(),
   flaggedUnsupported: z.boolean().optional(),
   userConfirmed: z.boolean().optional(),
-  confirmedAt: z.string().nullable().optional(),
-  confirmedByUserId: z.string().nullable().optional(),
-  originalAiValue: z.string().max(1000).nullable().optional(),
-  originalAiSourceType: z.enum(["SOURCE", "INFERRED", "UNKNOWN"]).nullable().optional(),
 });
 
 const updateProfileSchema = z.object({

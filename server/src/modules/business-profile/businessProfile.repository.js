@@ -169,30 +169,48 @@ function normalizeClaimForSave(claim, existingClaimsByKey, actorUserId) {
   const key = `${String(claim.field || "").toLowerCase()}::${String(claim.sourceUrl || "")}`;
   const prev = existingClaimsByKey.get(key) || null;
 
-  const isConfirmed =
-    claim.userConfirmed === true || claim.sourceType === "USER_CONFIRMED";
+  // Require explicit userConfirmed === true intent and a matching stored claim.
+  // Never trust client-submitted confirmedByUserId, confirmedAt, originalAiValue,
+  // or originalAiSourceType; derive all attribution strictly from trusted DB state
+  // and the authenticated server-side actor.
+  const canConfirm = Boolean(prev) && claim.userConfirmed === true;
+  const valueChanged = Boolean(prev) && prev.value !== claim.value;
+  const keepExistingConfirmation =
+    canConfirm && prev.userConfirmed === true && !valueChanged;
 
-  // Preserve original AI evidence and classification when a user confirms or corrects a claim
   const originalAiValue =
-    claim.originalAiValue ??
     prev?.originalAiValue ??
-    (prev && prev.value !== claim.value ? prev.value : null);
+    (prev && prev.sourceType !== "USER_CONFIRMED" && valueChanged ? prev.value : null);
   const originalAiSourceType =
-    claim.originalAiSourceType ??
     prev?.originalAiSourceType ??
     (prev && prev.sourceType !== "USER_CONFIRMED" ? prev.sourceType : null);
 
+  let nextSourceType;
+  if (canConfirm) {
+    nextSourceType = "USER_CONFIRMED";
+  } else if (claim.sourceType === "USER_CONFIRMED") {
+    nextSourceType = originalAiSourceType ?? "INFERRED";
+  } else {
+    nextSourceType = claim.sourceType;
+  }
+
   return {
-    field: claim.field,
+    field: prev?.field ?? claim.field,
     value: claim.value,
-    sourceType: isConfirmed ? "USER_CONFIRMED" : claim.sourceType,
-    confidence: claim.confidence ?? prev?.confidence ?? "MEDIUM",
-    sourceUrl: claim.sourceUrl !== undefined ? claim.sourceUrl : (prev?.sourceUrl ?? null),
-    evidence: claim.evidence !== undefined ? claim.evidence : (prev?.evidence ?? null),
-    flaggedUnsupported: isConfirmed ? false : Boolean(claim.flaggedUnsupported ?? prev?.flaggedUnsupported ?? false),
-    userConfirmed: isConfirmed,
-    confirmedAt: isConfirmed ? (claim.confirmedAt || prev?.confirmedAt || nowIso) : null,
-    confirmedByUserId: isConfirmed ? (claim.confirmedByUserId || prev?.confirmedByUserId || actorUserId) : null,
+    sourceType: nextSourceType,
+    confidence: prev?.confidence ?? claim.confidence ?? "MEDIUM",
+    sourceUrl: prev ? (prev.sourceUrl ?? null) : (claim.sourceUrl ?? null),
+    evidence: prev ? (prev.evidence ?? null) : (claim.evidence ?? null),
+    flaggedUnsupported: canConfirm
+      ? false
+      : Boolean(prev?.flaggedUnsupported ?? claim.flaggedUnsupported ?? false),
+    userConfirmed: canConfirm,
+    confirmedAt: canConfirm
+      ? (keepExistingConfirmation ? prev.confirmedAt : nowIso)
+      : null,
+    confirmedByUserId: canConfirm
+      ? (keepExistingConfirmation ? prev.confirmedByUserId : actorUserId)
+      : null,
     originalAiValue,
     originalAiSourceType,
   };

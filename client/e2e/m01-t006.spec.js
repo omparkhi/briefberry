@@ -1,6 +1,12 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  getWorkspaceSwitcherText,
+  openNewWorkspaceForm,
+  selectedWorkspaceId,
+  selectWorkspaceByName,
+} from "./workspace.js";
 
 const runId = Date.now();
 const ownerEmail = `e2e-owner-${runId}@example.test`;
@@ -71,7 +77,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
 
     await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
     await expect(page.getByLabel("Workspace name")).toHaveValue(workspaceA);
-    await expect(page.locator(".badge", { hasText: "OWNER" })).toBeVisible();
+    await expect(page.getByText("OWNER", { exact: true }).first()).toBeVisible();
 
     // Verify no tokens are stored in localStorage or sessionStorage
     const storageCheck = await page.evaluate(() => ({
@@ -82,7 +88,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
     expect(storageCheck.sessionKeys).toEqual([]);
 
     // Capture Org A ID for negative authorization assertion later
-    orgAId = await page.locator("select.org-select").inputValue();
+    orgAId = await selectedWorkspaceId(page, workspaceA);
     expect(orgAId).toBeTruthy();
   });
 
@@ -97,7 +103,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
     await expect(page.getByLabel("Workspace name")).toHaveValue(workspaceA);
-    await expect(page.locator(".badge", { hasText: "OWNER" })).toBeVisible();
+    await expect(page.getByText("OWNER", { exact: true }).first()).toBeVisible();
   });
 
   test("4. Create another workspace and switch between workspaces", async ({ page }) => {
@@ -107,14 +113,14 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
 
-    await page.getByRole("button", { name: "+ New workspace" }).click();
+    await openNewWorkspaceForm(page);
     await page.getByPlaceholder("Workspace name (e.g., Acme Sales)").fill(workspaceB);
     await page.getByRole("button", { name: "Create", exact: true }).click();
 
     await expect(page.getByLabel("Workspace name")).toHaveValue(workspaceB);
 
     // Switch back to Workspace A
-    await page.locator("select.org-select").selectOption(orgAId);
+    await selectWorkspaceByName(page, workspaceA);
     await expect(page.getByLabel("Workspace name")).toHaveValue(workspaceA);
   });
 
@@ -126,7 +132,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
 
-    await page.locator("select.org-select").selectOption(orgAId);
+    await selectWorkspaceByName(page, workspaceA);
     await page.getByRole("button", { name: "Invitations" }).click();
     await expect(page.getByRole("heading", { name: "Invitations" })).toBeVisible();
 
@@ -157,7 +163,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
       await memberPage.getByRole("button", { name: "Accept invitation" }).click();
       await expect(memberPage.getByText("Invitation accepted!")).toBeVisible();
       await expect(memberPage.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
-      await expect(memberPage.locator(".badge", { hasText: "MEMBER" })).toBeVisible();
+      await expect(memberPage.getByText("MEMBER", { exact: true }).first()).toBeVisible();
 
       // Journey 7: MEMBER cannot access Invitations / Audit tabs or mutate org settings
       await expect(memberPage.getByRole("button", { name: "Invitations" })).toHaveCount(0);
@@ -190,7 +196,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
 
-    await page.locator("select.org-select").selectOption(orgAId);
+    await selectWorkspaceByName(page, workspaceA);
     await page.getByRole("button", { name: "Members & roles" }).click();
     await expect(page.getByRole("heading", { name: "Members & roles" })).toBeVisible();
 
@@ -205,7 +211,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
 
     // Reload and confirm role persisted in PostgreSQL
     await page.reload();
-    await page.locator("select.org-select").selectOption(orgAId);
+    await selectWorkspaceByName(page, workspaceA);
     await page.getByRole("button", { name: "Members & roles" }).click();
     await expect(page.locator("tr", { hasText: memberEmail }).locator("select")).toHaveValue("ADMIN");
   });
@@ -222,7 +228,7 @@ test.describe.serial("M01-T006 Auth & Workspace Browser E2E", () => {
       await expect(memberPage.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
 
       // Workspace B must NOT appear in member's switcher
-      const optionsText = await memberPage.locator("select.org-select").textContent();
+      const optionsText = await getWorkspaceSwitcherText(memberPage);
       expect(optionsText).toContain(workspaceA);
       expect(optionsText).not.toContain(workspaceB);
     } finally {

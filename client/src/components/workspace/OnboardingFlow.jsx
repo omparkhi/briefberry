@@ -296,7 +296,7 @@ export function OnboardingFlow({
           <div inert={moving} className={moving
             ? "absolute inset-0 flex opacity-0 transition-opacity duration-[190ms] ease-out motion-reduce:transition-none"
             : "flex flex-1 opacity-100"}>
-            <section className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center py-10 text-center font-body">
+            <section className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center py-10 text-center font-body -mt-[120px]">
               <img src={briefberryIcon} alt="Briefberry" className="mb-6 h-12 w-12 object-contain" />
               <h1 className="text-balance font-heading text-[28px] leading-tight tracking-[-0.035em] text-heading sm:text-[36px]">
                 Let's get to know your business.
@@ -343,7 +343,7 @@ export function OnboardingFlow({
                   </p>
                 )}
               </form>
-              <button
+              {/* <button
                 type="button"
                 disabled={submitting}
                 onClick={() => {
@@ -353,7 +353,7 @@ export function OnboardingFlow({
                 className="mt-4 py-2 text-sm font-medium text-muted underline-offset-4 hover:text-brand hover:underline focus-visible:outline-brand"
               >
                 I don't have a website
-              </button>
+              </button> */}
             </section>
           </div>
         )}
