@@ -793,10 +793,17 @@ export function OnboardingFlow({
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => onFinishToWorkspace("business-profile")}
+              onClick={() => onFinishToWorkspace("dashboard")}
               className="bg-surface-dark px-6 py-3 text-ui font-medium text-on-dark hover:bg-ink-hover"
             >
-              Continue to ICP Builder (M03 next) →
+              Go to Dashboard →
+            </button>
+            <button
+              type="button"
+              onClick={() => onFinishToWorkspace("icps")}
+              className="border border-default bg-white px-5 py-3 text-ui text-primary hover:border-strong"
+            >
+              Manage ICPs
             </button>
             <button
               type="button"

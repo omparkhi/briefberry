@@ -43,6 +43,8 @@
 
   /* ---- Surfaces [E] ---- */
   --color-background: 255 255 255;
+  --color-canvas: 248 249 252;
+  /* #F8F9FC  subtle workspace dashboard canvas */
   --color-surface: 255 255 255;
   --color-surface-muted: 243 240 255;
   --color-surface-dark: 32 27 48;
