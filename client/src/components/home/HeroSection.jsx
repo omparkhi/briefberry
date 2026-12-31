@@ -6,10 +6,10 @@ export function HeroSection() {
   return (
     <section className="relative z-10 mx-auto max-w-container px-5 pb-20 pt-14 text-center sm:px-gutter md:pt-20 lg:pb-28 lg:pt-[96px] mt-10">
       <h1 className="mx-auto max-w-[1080px] font-heading text-[2.25rem] leading-[1.08] tracking-[-0.03em] text-heading sm:text-[3rem]">
-        Your AI sales &amp; marketing agent finds
+        AI that finds your{" "}
+        <span className="whitespace-nowrap text-brand">next customer</span>
         <br className="hidden lg:inline" />{" "}
-        <span className="whitespace-nowrap text-brand">high-intent buyers</span>{" "}
-        for you.
+        anywhere in the world.
       </h1>
 
       <p className="mx-auto mt-6 max-w-[600px] text-body text-secondary lg:mt-5">

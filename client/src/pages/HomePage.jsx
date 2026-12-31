@@ -1,6 +1,8 @@
 import HeroBackdrop from "../components/home/HeroBackdrop.jsx";
 import { Navbar } from "../components/layout/Navbar.jsx";
 import { HeroSection } from "../components/home/HeroSection.jsx";
+import { ProductVideoSection } from "../components/home/ProductVideoSection.jsx";
+import { GlobalDiscoverySection } from "../components/home/GlobalDiscoverySection.jsx";
 
 export function HomePage({ onNavigate }) {
   return (
@@ -8,6 +10,8 @@ export function HomePage({ onNavigate }) {
       <HeroBackdrop />
       <Navbar onNavigate={onNavigate} />
       <HeroSection />
+      <ProductVideoSection />
+      <GlobalDiscoverySection />
     </main>
   );
 }
